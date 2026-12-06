@@ -1,6 +1,7 @@
 package ma.emsi.abidi.tp3restabidiothmane.llm;
 
 import dev.langchain4j.model.chat.ChatModel;
+import dev.langchain4j.model.chat.request.ResponseFormat;
 import dev.langchain4j.model.google.genai.GoogleGenAiChatModel;
 import dev.langchain4j.service.AiServices;
 import jakarta.annotation.PostConstruct;
@@ -27,6 +28,7 @@ public class LlmClient {
                 .apiKey(cle)
                 .modelName("gemini-3.5-flash-lite")
                 .temperature(0.3)
+                .responseFormat(ResponseFormat.JSON)
                 .build();
 
         this.guideTouristique = AiServices.builder(GuideTouristique.class)
