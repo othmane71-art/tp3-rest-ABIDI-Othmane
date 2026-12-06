@@ -13,11 +13,12 @@ Application REST Jakarta EE qui retourne, sous forme de document JSON, des infor
 
 1. [Fonctionnement](#fonctionnement)
 2. [Captures d'écran](#captures-décran)
-3. [Exemples de requêtes](#exemples-de-requêtes)
-4. [Prérequis et lancement](#prérequis-et-lancement)
-5. [Structure du projet](#structure-du-projet)
-6. [Choix techniques](#choix-techniques)
-7. [Limites connues](#limites-connues)
+3. [Résultats des tests](#résultats-des-tests)
+4. [Exemples de requêtes](#exemples-de-requêtes)
+5. [Prérequis et lancement](#prérequis-et-lancement)
+6. [Structure du projet](#structure-du-projet)
+7. [Choix techniques](#choix-techniques)
+8. [Limites connues](#limites-connues)
 
 ## Fonctionnement
 
@@ -49,23 +50,53 @@ Cheminement d'une requête :
 
 Les captures sont rangées dans `docs/captures/`.
 
-### Réponse pour un pays (Maroc)
+### 1. Paramètre d'URL avec `@PathParam`
 
-![Réponse de l'API pour le Maroc](docs/captures/guide-maroc.png)
+La ressource d'exemple `HelloResource` lit le nom donné dans l'URL : `.../api/hello-world/personnes/Othmane` répond `Hello, Othmane`.
 
-### Réponse pour une ville (Casablanca)
+![Ressource d'exemple avec PathParam](docs/captures/01-hello-personne.png)
 
-![Réponse de l'API pour Casablanca](docs/captures/guide-casablanca.png)
+### 2. Type de retour `Response` : erreur 500 volontaire
 
-### Requête détaillée avec curl (en-têtes HTTP)
+Avec le type `Response`, la méthode peut choisir le code HTTP. Ici, elle renvoie volontairement une erreur serveur (`Internal Server Error`) avec un message de test, pour vérifier que le client reçoit bien le statut voulu.
 
-![Requête curl avec les en-têtes HTTP](docs/captures/curl-maroc.png)
+![Erreur 500 volontaire avec Response](docs/captures/02-hello-erreur-500.png)
 
-### Page 404 à la racine du contexte
+### 3. Classe `LlmClient`
 
-L'application n'a pas de page HTML : la racine du contexte renvoie une erreur 404, ce qui est normal. Seules les URLs `/api/...` répondent.
+La classe lit la variable d'environnement `GEMINI_KEY`, crée le `ChatModel` Gemini et construit l'assistant avec `AiServices`. Elle est de portée `@ApplicationScoped`.
 
-![Erreur 404 à la racine du contexte](docs/captures/erreur-404-racine.png)
+![Code de la classe LlmClient](docs/captures/03-llmclient.png)
+
+### 4. Test avec un nom sans sens : `gantboxe`
+
+Le LLM ne trouve pas de lieu correspondant et recopie les exemples du format demandé (« endroit 1 », « endroit 2 »), avec un prix inventé (20 EUR).
+
+![Test avec gantboxe](docs/captures/04-test-gantboxe.png)
+
+### 5. Test avec un nom inexistant : `mfoeqwvj`
+
+Le LLM invente une réponse (« Lieu inconnu 1 », « Lieu inconnu 2 », « 0 EUR ») au lieu de signaler une erreur. Le code HTTP reste `200`.
+
+![Test avec mfoeqwvj](docs/captures/05-test-mfoeqwvj.png)
+
+### 6. Test avec une ville réelle : `Casablanca`
+
+La réponse respecte le format JSON demandé : nom du lieu, deux endroits à visiter et un prix moyen de repas en dirhams (MAD).
+
+![Test avec Casablanca](docs/captures/06-test-casablanca.png)
+
+## Résultats des tests
+
+| Requête | Résultat | Évaluation |
+|---|---|---|
+| `Maroc` | `200 OK`, JSON : place Jemaa el-Fna, jardin Majorelle, 70 MAD | Conforme et plausible |
+| `Casablanca` | JSON : Mosquée Hassan II, une corniche de la ville, 100 MAD | Conforme et plausible |
+| `Albanie` | JSON : Riviera albanaise (texte mal formé) et Theth, 1000 ALL | Format correct, contenu à vérifier |
+| `gantboxe` | « endroit 1 », « endroit 2 », 20 EUR | Le LLM recopie le gabarit du prompt |
+| `mfoeqwvj` | « Lieu inconnu 1 », « Lieu inconnu 2 », 0 EUR | Le LLM invente une réponse |
+
+Le contenu généré varie d'un appel à l'autre : par exemple, le second endroit à visiter pour Casablanca n'est pas toujours le même.
 
 ## Exemples de requêtes
 
@@ -101,7 +132,7 @@ curl http://localhost:8080/tp3-rest-ABIDI-Othmane-1.0-SNAPSHOT/api/guide/lieu/Ca
 }
 ```
 
-Sous PowerShell, utiliser `curl.exe` (et non `curl`, qui est un alias de `Invoke-WebRequest`). Le contenu exact des réponses varie d'un appel à l'autre, car il est généré par le LLM.
+Sous PowerShell, utiliser `curl.exe` (et non `curl`, qui est un alias de `Invoke-WebRequest`).
 
 ## Prérequis et lancement
 
@@ -114,6 +145,8 @@ Lancement :
 1. Cloner le dépôt et l'ouvrir dans l'IDE.
 2. Lancer la configuration d'exécution : Payara démarre et déploie l'application.
 3. Appeler l'URL de la ressource, par exemple `http://localhost:8080/<context-path>/api/guide/lieu/Nice`.
+
+La racine du contexte renvoie une erreur 404, ce qui est normal : l'application n'a pas de page HTML, seules les URLs `/api/...` répondent.
 
 Compilation seule : `./mvnw clean package` (génère le `war` dans `target/`).
 
